@@ -31,6 +31,10 @@ async function openArchive(password){
   const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes(iv)},key,bytes(payload));
   sessionStorage.setItem("celicat_access",password);
   document.open();document.write(new TextDecoder().decode(plain));document.close();
+  const mapTab=document.createElement('a');
+  mapTab.href='s116.html';mapTab.textContent='Карта S116';
+  mapTab.style.cssText='display:block;background:#16323a;color:#90f6df;padding:10px 16px;text-align:center;font:bold 15px system-ui;text-decoration:none;position:relative;z-index:10';
+  document.body.prepend(mapTab);
 }
 const form=document.getElementById("login"),error=document.getElementById("error"),saved=sessionStorage.getItem("celicat_access");
 if(saved)openArchive(saved).catch(()=>sessionStorage.removeItem("celicat_access"));
