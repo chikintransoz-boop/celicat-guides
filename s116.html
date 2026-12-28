@@ -1,0 +1,63 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Карта · Штаб</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1260px;background:#10171e;color:#edf4fa;font:15px/1.45 system-ui;padding:16px}a,b{color:#65dfce}h1{font-size:25px;margin:10px 0}main{display:grid;grid-template-columns:1fr 310px;gap:16px}section,aside{min-width:0}aside,dialog{background:#1b2732;padding:16px;border:1px solid #394957;border-radius:14px;color:inherit}button,input,select{background:#273747;color:inherit;padding:9px;border:1px solid #435669;border-radius:7px;font:inherit;max-width:100%}button{cursor:pointer}button:hover,button:focus{outline:2px solid white}#grid{display:grid;grid-template-columns:repeat(20,1fr);gap:2px;min-width:700px}#grid button{aspect-ratio:1;padding:0;font:600 10px system-ui;border-radius:4px;position:relative;overflow:hidden}#grid small{position:absolute;top:0;left:2px;font-size:9px}#grid i{position:absolute;bottom:0;right:1px;font-style:normal}#grid .urgent{background:#ae364d}#grid .near{border:2px solid #ffc45a}#grid .free{background:#705338}#grid .enemy{background:#763b59}#grid .home{background:#186661}#grid .sel{outline:2px solid white;z-index:1}.scroll{overflow:auto;padding:3px}nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}label{display:block;margin:7px 0}label>*{width:100%}p,summary{color:#afc3d3;font-size:13px}.ok{background:#65dfce;color:#10242a;font-weight:bold}#queue{max-height:350px;overflow:auto}#queue button{display:block;margin:5px 0;width:100%;text-align:left;font-size:13px}dialog{width:355px}dialog::backdrop{background:#0009}@media(max-width:850px){main{grid-template-columns:1fr}#grid{min-width:780px}}
+</style>
+<a href="./">← Гайды</a><h1>Карта сервера <b>S116</b></h1>
+<nav><select id="mode"><option value="1">Player 1 · вся карта</option><option value="2">Два окна · запад / восток</option></select><select id="filter"><option value="0">Все участки</option><option value="1">Player 1</option><option value="2">Player 2</option></select><button id="save">Экспорт</button><button id="open">Импорт</button><input id="file" type="file" accept=".json" hidden></nav>
+<main><section><div class="scroll"><div id="grid"></div></div>
+<p>Север сверху · A–T с запада на восток · 1–20 с севера на юг. Нажми плитку для правки. Сетка 20 × 20 предварительная. Координаты вводятся по карточке игры.</p>
+<p>· неизвестно　○ свободно　◆ стройка　▲ готовая застава　◇ статус неизвестен　Золотая рамка — соседняя цель. Цифра сверху — уровень, снизу — число точек.</p></section>
+<aside><b id="stats"></b><h3>Очередь проверки</h3><div id="queue"></div><p id="status"></p><p>Ручная карта. Точки обновляй вручную после проверки. Данные хранятся в этом браузере. Для другого устройства экспортируй файл. Импорт заменяет текущую карту.</p><button id="undo">Отменить правку</button></aside></main>
+<dialog id="dlg"><form id="edit"><b id="tile"></b><label>Плитка<select id="kind"><option value="">Не проверена</option><option value="free">Свободна</option><option value="home">Наш сервер</option><option value="enemy">Другой сервер</option></select></label>
+<label>Альянс владельца<input id="tag" maxlength="12"></label><label>Уровень города или пункта<input id="level" type="number" min="1" max="10"></label>
+<label>Застава<select id="fort"><option value="">Нет данных</option><option value="build">Строится</option><option value="done">Готова</option><option value="seen">Видна, статус неизвестен</option><option value="gone">Разрушена</option></select></label>
+<label>Альянс заставы<input id="owner" maxlength="12"></label>
+<label>Красные / жёлтые точки</label><div style="display:flex;gap:5px"><input aria-label="Красные" id="red" type="number" min="0" max="999" placeholder="Красные" style="width:49%"><input aria-label="Жёлтые" id="yellow" type="number" min="0" max="999" placeholder="Жёлтые" style="width:49%"></div>
+<label>Координаты и заметки<input id="note" maxlength="160"></label><button class="ok">Сохранить</button> <button type="button" id="cancel">Закрыть</button></form></dialog>
+<script>
+if(!sessionStorage.getItem('celicat_access')){location.replace('./');throw Error('Login required')}
+const $=id=>document.getElementById(id), key='s116-map-v1', fields='kind tag level fort owner red yellow note'.split(' ')
+const nameOf=i=>String.fromCharCode(65+i%20)+(1+Math.floor(i/20))
+function rank(data,dual){
+let rows=Array.from({length:400},(_,i)=>{let d=data[i]||{},x=i%20,y=Math.floor(i/20),r=+d.red||0,j=+d.yellow||0
+let score=d.fort==='build'?1000:r>=5||j>=5?900:r+j>=3?800:d.fort==='seen'?720:d.kind==='free'?500:d.kind==='enemy'?350:d.kind?0:100
+let why=score===1000?'Стройка':score>=800?'Точки':score===720?'Уточнить заставу':score===500?'Свободно':score===350?'Захват':score?'Нет данных':''
+return {i,d,x,y,score,why,dist:Math.hypot(x-9.5,y-9.5),player:dual&&x>=10?2:1,near:false}})
+for(let a of rows)if(a.d.kind==='enemy'||a.d.fort==='done'&&a.d.owner&&a.d.kind==='free'){
+for(let b of rows){
+if(a===b||Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))>1||+b.d.level>7||b.d.kind==='enemy'&&b.d.tag&&a.d.tag===b.d.tag)continue
+let delta=+b.d.level- +a.d.level,forward=b.dist<a.dist
+let score=550+(forward?45:0)+(b.d.kind==='free'?40:0)+(a.d.level&&b.d.level?(delta===1?55:delta===0?30:delta<0?-90:0):0)
+b.near=true
+if(score>b.score){b.score=score;b.why='Рядом с '+(a.d.tag||a.d.owner||nameOf(a.i))+(forward?' · к центру':'')}
+}}
+return rows}
+let data=JSON.parse(localStorage.getItem(key)||'{}'),prev=null,selected=-1
+function commit(next){localStorage.setItem(key,JSON.stringify(next));prev=data;data=next;render()}
+function render(){
+let dual=$('mode').value==='2',rows=rank(data,dual),f=dual?+$('filter').value:0
+$('filter').disabled=!dual;$('grid').replaceChildren();$('queue').replaceChildren();$('undo').disabled=!prev
+for(let a of rows){
+let {i,d,player}=a,b=document.createElement('button'),n=(+d.red||0)+(+d.yellow||0)
+b.className=[d.kind,a.near?'near':'',a.score>=800?'urgent':'',selected===i?'sel':''].join(' ')
+b.textContent=d.tag||d.owner||(d.kind==='free'?'○':nameOf(i))
+b.title=nameOf(i)+' · '+a.why+' '+(d.note||'');if(f&&player!==f)b.style.opacity='.32'
+let top=document.createElement('small'),bottom=document.createElement('i')
+top.textContent=d.level||'';bottom.textContent=({build:'◆',done:'▲',seen:'◇'}[d.fort]||'')+(n||'')
+b.append(top,bottom);b.onclick=()=>edit(i);$('grid').append(b)}
+let q=rows.filter(a=>a.score&&(!f||a.player===f)).sort((a,b)=>b.score-a.score||a.i-b.i)
+$('stats').textContent='Владение известно · '+rows.filter(a=>a.d.kind).length+' / 400'
+$('status').textContent='В очереди '+q.length+' · включая неизвестные участки'
+for(let {i,d,why,player} of q){let b=document.createElement('button');b.textContent='P'+player+' · '+nameOf(i)+'  '+why+' '+(d.owner||d.tag||'')+(+d.red?' 🔴'+d.red:'')+(+d.yellow?' 🟡'+d.yellow:'')+' '+(d.note||'');b.onclick=()=>edit(i);$('queue').append(b)}
+}
+function edit(i){selected=i;$('tile').textContent='S116 · '+nameOf(i);for(let k of fields)$(k).value=data[i]?.[k]||'';$('dlg').showModal()}
+$('edit').onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(fields.map(k=>[k,$(k).value.trim()]));commit({...data,[selected]:d});$('dlg').close()}
+$('cancel').onclick=()=>$('dlg').close();$('undo').onclick=()=>{if(prev)commit(prev)}
+$('mode').onchange=$('filter').onchange=render
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({server:116,data})],{type:'application/json'}));a.download='S116.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$('open').onclick=()=>$('file').click()
+$('file').onchange=async e=>{try{let file=e.target.files[0];if(!file)return;if(file.size>500000)throw Error();let m=JSON.parse(await file.text());if(m.server!==116||!m.data||Array.isArray(m.data)||typeof m.data!=='object')throw Error()
+for(let [i,d] of Object.entries(m.data))if(!/^(0|[1-9]\d{0,2})$/.test(i)||+i>=400||!d||typeof d!=='object'||Object.entries(d).some(([k,v])=>!fields.includes(k)||typeof v!=='string'||v.length>160))throw Error()
+if(!Object.keys(data).length||confirm('Заменить текущую карту S116?'))commit(m.data)}catch{alert('Не удалось импортировать карту S116')}finally{e.target.value=''}}
+render()
+</script></html>
